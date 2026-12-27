@@ -1,0 +1,19 @@
+name: Rayos GLM cerca de Bogotá
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # GitHub puede atrasar estas tareas varios minutos
+  workflow_dispatch: {}
+concurrency: { group: rayos, cancel-in-progress: true }
+jobs:
+  rayos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - run: python leer_rayos.py
+        env:
+          URL_RAYOS: ${{ secrets.URL_RAYOS }}
