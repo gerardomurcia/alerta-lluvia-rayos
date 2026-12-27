@@ -24,6 +24,15 @@ CENTRO = (4.65, -74.10)  # Bogotá
 RADIO_KM = 150
 VENTANA_MIN = 22         # el servicio usa los últimos 10 min y compara con los 10 anteriores
 NS = {"s3": "http://s3.amazonaws.com/doc/2006-03-01/"}
+# Cloudflare rechaza (error 1010) el nombre por defecto de urllib; el lector se identifica con uno propio
+CABECERAS = {"user-agent": "alerta-lluvia-rayos/1.0 (+https://github.com/gerardomurcia/alerta-lluvia-rayos)"}
+
+
+def abrir(url, timeout, datos=None):
+    cab = dict(CABECERAS)
+    if datos is not None:
+        cab["content-type"] = "application/json"
+    return urllib.request.urlopen(urllib.request.Request(url, data=datos, headers=cab, method="POST" if datos is not None else "GET"), timeout=timeout)
 
 
 def inicio_archivo(clave):
@@ -40,7 +49,7 @@ def listar(ahora):
     for horas_atras in (1, 0):
         t = ahora - timedelta(hours=horas_atras)
         prefijo = f"GLM-L2-LCFA/{t:%Y}/{t.timetuple().tm_yday:03d}/{t:%H}/"
-        with urllib.request.urlopen(f"{BUCKET}/?list-type=2&prefix={prefijo}", timeout=30) as r:
+        with abrir(f"{BUCKET}/?list-type=2&prefix={prefijo}", 30) as r:
             raiz = ET.fromstring(r.read())
         claves += [c.find("s3:Key", NS).text for c in raiz.findall("s3:Contents", NS)]
     desde = ahora - timedelta(minutes=VENTANA_MIN)
@@ -68,7 +77,7 @@ def destellos_de(contenido, inicio):
 
 
 def bajar(clave):
-    with urllib.request.urlopen(f"{BUCKET}/{clave}", timeout=60) as r:
+    with abrir(f"{BUCKET}/{clave}", 60) as r:
         return clave, r.read()
 
 
@@ -86,8 +95,7 @@ def main():
             destellos += destellos_de(contenido, inicio_archivo(clave))
     inicios = [inicio_archivo(c) for c in claves]
     cuerpo = {"desde": int(min(inicios).timestamp()), "hasta": int(max(inicios).timestamp()) + 20, "destellos": destellos}
-    pet = urllib.request.Request(url, data=json.dumps(cuerpo).encode(), headers={"content-type": "application/json"}, method="POST")
-    with urllib.request.urlopen(pet, timeout=30) as r:
+    with abrir(url, 30, json.dumps(cuerpo).encode()) as r:
         print(f"{len(claves)} archivos, {len(destellos)} destellos a <= {RADIO_KM} km; servicio: {r.status} {r.read().decode()[:200]}")
 
 

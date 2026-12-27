@@ -33,3 +33,16 @@ def test_filtro_por_distancia_y_calidad(tmp_path):
     d = lr.destellos_de(p.read_bytes(), datetime(2026, 12, 27, 20, tzinfo=timezone.utc))
     assert [x[:2] for x in d] == [[4.7, -74.09], [4.65, -74.1]]
     assert all(x[2] == 1798401600 for x in d)
+
+
+def test_se_identifica_con_nombre_propio(monkeypatch):
+    vistas = []
+
+    class R:
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+
+    monkeypatch.setattr(lr.urllib.request, "urlopen", lambda req, timeout: vistas.append(req) or R())
+    lr.abrir("https://w/rayos/x", 30, b"{}")
+    assert vistas[0].get_header("User-agent").startswith("alerta-lluvia-rayos/")
+    assert vistas[0].get_method() == "POST"
